@@ -122,7 +122,7 @@ namespace zutty
       if (!overlay)
       {
          unsigned n_glyphs = num_glyphs + 1;
-         unsigned long total_pixels = n_glyphs * px * py;
+         unsigned long total_pixels = (unsigned long) n_glyphs * px * py;
          double side = sqrt (total_pixels);
          nx = side / px;
          ny = side / py;
@@ -152,7 +152,7 @@ namespace zutty
               << 100.0 * (nx*ny - n_glyphs) / (nx*ny)
               << "%)" << std::endl;
 
-         size_t atlas_bytes = nx * px * ny * py;
+         size_t atlas_bytes = (size_t) nx * px * ny * py;
          logT << "Allocating " << atlas_bytes << " bytes for atlas buffer"
               << std::endl;
          atlasBuf.resize (atlas_bytes, 0);
