@@ -1600,6 +1600,66 @@ namespace zutty
    }
 
    inline void
+   Vterm::reportMode (bool priv, uint32_t mode, int state)
+   {
+      std::ostringstream oss;
+      oss << "\e[" << (priv ? "?" : "") << mode << ";" << state << "$y";
+      writePty (oss.str ().c_str ());
+   }
+
+   inline void
+   Vterm::csi_DECRQM ()
+   {
+      TRACE_FUN;
+      auto bit = [] (bool set) { return set ? 1 : 2; };
+      int state = 0;
+      switch (inputOps [0])
+      {
+      case 2: state = bit (keyboardLocked); break;
+      case 4: state = bit (insertMode); break;
+      case 12: state = bit (!localEcho); break;
+      case 20: state = bit (autoNewlineMode); break;
+      }
+      reportMode (false, inputOps [0], state);
+      setState (InputState::Normal);
+   }
+
+   inline void
+   Vterm::csi_privDECRQM ()
+   {
+      TRACE_FUN;
+      using MTM = MouseTrackingMode;
+      using MTE = MouseTrackingEnc;
+      auto bit = [] (bool set) { return set ? 1 : 2; };
+      int state = 0;
+      switch (inputOps [0])
+      {
+      case 1: state = bit (cursorKeyMode == CursorKeyMode::Application); break;
+      case 2: state = bit (compatLevel != CompatibilityLevel::VT52); break;
+      case 3: state = bit (colMode == ColMode::C132); break;
+      case 6: state = bit (originMode == OriginMode::ScrollingRegion); break;
+      case 7: state = bit (autoWrapMode); break;
+      case 9: state = bit (mouseTrk.mode == MTM::X10_Compat); break;
+      case 25: state = bit (showCursorMode); break;
+      case 47: case 1047: case 1049: state = bit (altScreenBufferMode); break;
+      case 67: state = bit (!bkspSendsDel); break;
+      case 69: state = bit (horizMarginMode); break;
+      case 1000: state = bit (mouseTrk.mode == MTM::VT200); break;
+      case 1002: state = bit (mouseTrk.mode == MTM::VT200_ButtonEvent); break;
+      case 1003: state = bit (mouseTrk.mode == MTM::VT200_AnyEvent); break;
+      case 1004: state = bit (mouseTrk.focusEventMode); break;
+      case 1005: state = bit (mouseTrk.enc == MTE::UTF8); break;
+      case 1006: state = bit (mouseTrk.enc == MTE::SGR); break;
+      case 1007: state = bit (altScrollMode); break;
+      case 1015: state = bit (mouseTrk.enc == MTE::URXVT); break;
+      case 1036: case 1039: state = bit (altSendsEscape); break;
+      case 2004: state = bit (bracketedPasteMode); break;
+      }
+      reportMode (true, inputOps [0], state);
+      setState (InputState::Normal);
+   }
+
+   inline void
    Vterm::setFgFromPalIx ()
    {
       if (fgPalIx < 0)

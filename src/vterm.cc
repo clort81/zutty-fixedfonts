@@ -1364,6 +1364,7 @@ namespace zutty
             case '\'': setState (InputState::CSI_Quote); break;
             case '\"': setState (InputState::CSI_DblQuote); break;
             case '!': setState (InputState::CSI_Bang); break;
+            case '$': setState (InputState::CSI_Dollar); break;
             case '?': setState (csiStart
                                 ? InputState::CSI_priv
                                 : InputState::IgnoreSequence);
@@ -1424,6 +1425,21 @@ namespace zutty
             case 'h': csi_privSM (); break;
             case 'l': csi_privRM (); break;
             case 'm': csi_XTQMODKEYS (); break;
+            case '$': setState (InputState::CSI_priv_Dollar); break;
+            default: unhandledInput (ch); break;
+            }
+            break;
+         case InputState::CSI_Dollar:
+            switch (ch)
+            {
+            case 'p': csi_DECRQM (); break;
+            default: unhandledInput (ch); break;
+            }
+            break;
+         case InputState::CSI_priv_Dollar:
+            switch (ch)
+            {
+            case 'p': csi_privDECRQM (); break;
             default: unhandledInput (ch); break;
             }
             break;

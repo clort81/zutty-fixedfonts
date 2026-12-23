@@ -196,6 +196,8 @@ namespace zutty
          CSI_Bang,
          CSI_SPC,
          CSI_GT,
+         CSI_Dollar,
+         CSI_priv_Dollar,
          DCS,
          OSC,
          VT52_CUP_Arg1,
@@ -221,6 +223,8 @@ namespace zutty
          "CSI_Bang",
          "CSI_SPC",
          "CSI_GT",
+         "CSI_Dollar",
+         "CSI_priv_Dollar",
          "DCS",
          "OSC",
          "VT52_CUP_Arg1",
@@ -314,6 +318,9 @@ namespace zutty
       void csi_RM ();        // Reset Mode
       void csi_privSM ();    // Set Mode (private)
       void csi_privRM ();    // Reset Mode (private)
+      void csi_DECRQM ();    // Request Mode
+      void csi_privDECRQM (); // Request Mode (private)
+      void reportMode (bool priv, uint32_t mode, int state);
       void csi_SGR ();       // Select Graphic Rendition
 
       void csi_ecma48_SL (); // Shift Left
