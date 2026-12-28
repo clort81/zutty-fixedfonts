@@ -138,13 +138,6 @@ Atlas byte offsets can become large. Using size_t instead of int avoids overflow
 
 src/font.cc contains the fixes described above.
 
-src/fontpack.cc requires no changes.
-
-The wscript build file requires no changes.
-
-Backup files such as font_original.cc, font1.cc, or any other duplicate implementation of the same Font class must be removed from src before building. Waf 
-compiles all C++ source files in the source directory, and duplicate definitions of the same class methods will cause linker errors.
-
 References
 
 FontForge PCF format reference:
