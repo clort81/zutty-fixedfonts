@@ -15,8 +15,7 @@ This section documents a set of bugs found in `src/font.cc` affecting
 PCF (and BDF) bitmap font rendering, explains the underlying font metric
 model that was being violated, and describes the corrections applied.
 
-The patched `font.cc` is provided alongside this README. The build system
-(`wscript`) and `fontpack.cc` require no changes.
+The patched `font.cc` is provided in the src/ directory.
 
 ---
 
