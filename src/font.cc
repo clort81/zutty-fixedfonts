@@ -24,33 +24,36 @@
 namespace zutty
 {
    Font::Font (const std::string& filename_)
-      : filename (filename_)
-      , overlay (false)
+   : filename (filename_)
+   , overlay (false)
    {
       load ();
    }
 
    Font::Font (const std::string& filename_, const Font& priFont, Overlay_)
-      : filename (filename_)
-      , overlay (true)
-      , px (priFont.getPx ())
-      , py (priFont.getPy ())
-      , baseline (priFont.getBaseline ())
-      , ulTop (priFont.getUlTop ())
-      , ulThick (priFont.getUlThick ())
-      , nx (priFont.getNx ())
-      , ny (priFont.getNy ())
-      , atlasBuf (priFont.getAtlas ())
-      , atlasMap (priFont.getAtlasMap ())
+   : filename (filename_)
+   , overlay (true)
+   , px (priFont.getPx ())
+   , py (priFont.getPy ())
+   , baseline (priFont.getBaseline ())
+   , ulTop (priFont.getUlTop ())
+   , ulThick (priFont.getUlThick ())
+   , nx (priFont.getNx ())
+   , ny (priFont.getNy ())
+   , atlasBuf (priFont.getAtlas ())
+   , atlasMap (priFont.getAtlasMap ())
    {
       load ();
    }
 
    Font::Font (const std::string& filename_, const Font& priFont, DoubleWidth_)
-      : filename (filename_)
-      , dwidth (true)
-      , px (2 * priFont.getPx ())
-      , py (priFont.getPy ())
+   : filename (filename_)
+   , dwidth (true)
+   , px (2 * priFont.getPx ())
+   , py (priFont.getPy ())
+   , baseline (priFont.getBaseline ())
+   , ulTop (priFont.getUlTop ())
+   , ulThick (priFont.getUlThick ())
    {
       load ();
    }
@@ -61,16 +64,17 @@ namespace zutty
    {
       if (c == Missing_Glyph_Marker)
          return true;
-
       if (c == Unicode_Replacement_Character)
          return true;
-
       // Discard everything outside the Basic Multilingual Plane
       if (c > std::numeric_limits<uint16_t>::max ())
          return false;
-
-      return ((dwidth && wcwidth (c) == 2) ||
-              (!dwidth && wcwidth (c) < 2));
+         
+      int w = wcwidth (c);
+      // Route double/triple-width glyphs (e.g. some PUA, emojis) to the double-width font.
+      // Note: Zutty's architecture only supports single and double cell widths natively.
+      // Triple-width glyphs will be loaded here but clipped to double-width bounds.
+      return ((dwidth && w >= 2) || (!dwidth && w < 2));
    }
 
    void Font::load ()
@@ -80,9 +84,11 @@ namespace zutty
 
       if (FT_Init_FreeType (&ft))
          throw std::runtime_error ("Could not initialize FreeType library");
+
       logI << "Loading " << filename << " as "
            << (overlay ? "overlay" : (dwidth ? "double-width" : "primary"))
            << std::endl;
+
       if (FT_New_Face (ft, filename.c_str (), 0, &face))
          throw std::runtime_error (std::string ("Failed to load font ") +
                                    filename);
@@ -133,7 +139,6 @@ namespace zutty
             else
                ++ny;
          }
-
          if (nx > 255 || ny > 255)
          {
             logE << "Atlas geometry not addressable by single byte coords. "
@@ -141,7 +146,6 @@ namespace zutty
                  << std::endl;
             throw std::runtime_error ("Impossible atlas geometry");
          }
-
          logT << "Atlas texture geometry: " << nx << "x" << ny
               << " glyphs of " << px << "x" << py << " each, "
               << "yielding pixel size " << nx*px << "x" << ny*py << "."
@@ -184,18 +188,17 @@ namespace zutty
       FT_Done_FreeType (ft);
    }
 
-   void Font::loadFixed (const FT_Face& face)
+   void Font::loadFixed (const FT_Face & face)
    {
       int bestIdx = -1;
-      int bestHeightDiff = std::numeric_limits<int>::max ();
+      int bestHeightDiff = std::numeric_limits <int >::max ();
       {
          std::ostringstream oss;
-         oss << "Available sizes:";
+         oss << "Available sizes: ";
          for (int i = 0; i < face->num_fixed_sizes; ++i)
          {
-            oss << " " << face->available_sizes[i].width
+            oss << "  " << face->available_sizes[i].width
                 << "x" << face->available_sizes[i].height;
-
             int diff = abs (opts.fontsize - face->available_sizes[i].height);
             if (diff < bestHeightDiff)
             {
@@ -221,7 +224,6 @@ namespace zutty
       }
 
       const auto& facesize = face->available_sizes [bestIdx];
-
       if (overlay || dwidth)
       {
          if (px != facesize.width)
@@ -241,29 +243,50 @@ namespace zutty
          ulTop = py - 1.0;
          ulThick = 1.0;
       }
+
       logI << "Glyph size " << px << "x" << py << std::endl;
 
       if (FT_Set_Pixel_Sizes (face, px, py))
          throw std::runtime_error ("Could not set pixel sizes");
 
-      if (!overlay && face->height)
+      if (!overlay && !dwidth)
       {
-         // If we are loading a fixed bitmap strike of an otherwise scaled
-         // font, we need the baseline as well as the underline metrics.
-         double tpy_asc = opts.fontsize *
-            (double)face->ascender / face->units_per_EM;
-         baseline = trunc (tpy_asc);
-
-         double utop = opts.fontsize *
-            (double)face->underline_position / face->units_per_EM;
-         double uthick = opts.fontsize *
-            (double)face->underline_thickness / face->units_per_EM;
-         ulTop = baseline - utop - uthick / 2.0;
-         ulThick = uthick;
-
-         logI << "Baseline " << baseline
-              << ", underline top at " << ulTop << " thickness " << ulThick
-              << std::endl;
+         if (face->units_per_EM > 0)
+         {
+            // If we are loading a fixed bitmap strike of an otherwise scaled
+            // font, we need the baseline as well as the underline metrics.
+            double tpy_asc = opts.fontsize *
+               (double)face->ascender / face->units_per_EM;
+            baseline = static_cast<int> (std::trunc (tpy_asc));
+            
+            double utop = opts.fontsize *
+               (double)face->underline_position / face->units_per_EM;
+            double uthick = opts.fontsize *
+               (double)face->underline_thickness / face->units_per_EM;
+               
+            ulTop = baseline - utop - uthick / 2.0;
+            ulThick = uthick;
+            
+            logI << "Baseline " << baseline
+                 << ", underline top at " << ulTop << " thickness " << ulThick
+                 << std::endl;
+         }
+         else
+         {
+            // True bitmap font (e.g., PCF/BDF).
+            // PCF stores the baseline ascent in the selected bitmap size metrics.
+            int bl = static_cast<int> (
+               std::lround (face->size->metrics.ascender / 64.0));
+               
+            if (bl < 0) bl = 0;
+            if (bl > py) bl = py;
+            
+            baseline = bl;
+            
+            // Cast to int in the log stream to prevent it from printing 
+            // as an ASCII character if baseline is uint8_t.
+            logI << "Bitmap baseline " << (int)baseline << std::endl;
+         }
       }
    }
 
@@ -279,25 +302,28 @@ namespace zutty
          (double)face->ascender / face->units_per_EM;
       double tpy_desc = opts.fontsize *
          (double)face->descender / face->units_per_EM;
+
       if (!overlay && !dwidth)
       {
-         px = trunc (tpx);
-         py = trunc (tpy_asc) + trunc (-tpy_desc);
+         px = static_cast<int> (std::trunc (tpx));
+         py = static_cast<int> (std::trunc (tpy_asc) + std::trunc (-tpy_desc));
       }
-      if (!overlay)
+      
+      if (!overlay && !dwidth)
       {
-         baseline = trunc (tpy_asc);
+         baseline = static_cast<int> (std::trunc (tpy_asc));
+         
+         double utop = opts.fontsize *
+            (double)face->underline_position / face->units_per_EM;
+         double uthick = opts.fontsize *
+            (double)face->underline_thickness / face->units_per_EM;
+            
+         ulTop = baseline - utop - uthick / 2.0;
+         ulThick = uthick;
       }
+      
       logI << "Glyph size " << px << "x" << py << ", baseline " << baseline
            << std::endl;
-
-      double utop = opts.fontsize *
-         (double)face->underline_position / face->units_per_EM;
-      double uthick = opts.fontsize *
-         (double)face->underline_thickness / face->units_per_EM;
-      ulTop = baseline - utop - uthick / 2.0;
-      ulThick = uthick;
-
       logI << "Underline top at " << ulTop << " thickness " << ulThick
            << std::endl;
    }
@@ -324,35 +350,39 @@ namespace zutty
 
       // destination pixel offset
       int dx = face->glyph->bitmap_left;
-      int dy = baseline > 0 ? baseline - face->glyph->bitmap_top : 0;
-
-      // source skip horiz and vert
-      const int sh = std::max (0, -dy);
-      const int sw = std::max (0, -dx);
-      dx += sw;
-      dy += sh;
+      int dy = baseline - face->glyph->bitmap_top;
 
       // raw/rasterized bitmap dimensions
       const auto& bmp = face->glyph->bitmap;
-      const int bh = std::min ({(int)bmp.rows - sh, py - dy});
-      const int bw = std::min ({(int)bmp.width - sw, px - dx});
+      
+      const int sx = std::min ((int)bmp.width, std::max (0, -dx));
+      const int sy = std::min ((int)bmp.rows, std::max (0, -dy));
+      
+      dx = std::min ((int)px, std::max (0, dx));
+      dy = std::min ((int)py, std::max (0, dy));
 
-      const int atlas_row_offset = nx * px * py;
-      const int atlas_glyph_offset = apos.y * atlas_row_offset + apos.x * px;
-      const int atlas_write_offset = atlas_glyph_offset + nx * px * dy + dx;
+      const int bh = std::max (0, std::min ((int)bmp.rows - sy, (int)py - dy));
+      const int bw = std::max (0, std::min ((int)bmp.width - sx, (int)px - dx));
+
+      const size_t atlas_row_offset = (size_t)nx * px * py;
+      const size_t atlas_glyph_offset = (size_t)apos.y * atlas_row_offset + (size_t)apos.x * px;
+      const size_t atlas_write_offset = atlas_glyph_offset + (size_t)nx * px * dy + dx;
 
       if (overlay) // clear glyph area, as we are overwriting an existing glyph
       {
          for (int j = 0; j < py; ++j)
          {
             uint8_t* atl_dst_row =
-               atlasBuf.data () + atlas_glyph_offset + j * nx * px;
+               atlasBuf.data () + atlas_glyph_offset + (size_t)j * nx * px;
             for (int k = 0; k < px; ++k)
             {
                *atl_dst_row++ = 0;
             }
          }
       }
+
+      if (bh == 0 || bw == 0)
+         return;
 
       /* Load bitmap into atlas buffer area. Each row in the bitmap
        * occupies bitmap.pitch bytes (with padding); this is the
@@ -365,29 +395,27 @@ namespace zutty
        */
       const uint8_t* bmp_src_row;
       uint8_t* atl_dst_row;
+      
       switch (bmp.pixel_mode)
       {
       case FT_PIXEL_MODE_MONO:
-         for (int j = sh; j < bh; ++j)
+         for (int j = 0; j < bh; ++j)
          {
-            bmp_src_row = bmp.buffer + j * bmp.pitch;
-            atl_dst_row = atlasBuf.data () + atlas_write_offset + j * nx * px;
-            uint8_t byte = 0;
+            bmp_src_row = bmp.buffer + (sy + j) * bmp.pitch;
+            atl_dst_row = atlasBuf.data () + atlas_write_offset + (size_t)j * nx * px;
             for (int k = 0; k < bw; ++k)
             {
-               if (k % 8 == 0)
-                  byte = *bmp_src_row++;
-               if (k >= sw)
-                  *atl_dst_row++ = (byte & 0x80) ? 0xFF : 0;
-               byte <<= 1;
+               const int source_x = sx + k;
+               const uint8_t byte = bmp_src_row[source_x / 8];
+               *atl_dst_row++ = (byte & (0x80 >> (source_x % 8))) ? 0xFF : 0;
             }
          }
          break;
       case FT_PIXEL_MODE_GRAY:
          for (int j = 0; j < bh; ++j)
          {
-            bmp_src_row = bmp.buffer + (j + sh) * bmp.pitch + sw;
-            atl_dst_row = atlasBuf.data () + atlas_write_offset + j * nx * px;
+            bmp_src_row = bmp.buffer + (sy + j) * bmp.pitch + sx;
+            atl_dst_row = atlasBuf.data () + atlas_write_offset + (size_t)j * nx * px;
             for (int k = 0; k < bw; ++k)
             {
                *atl_dst_row++ = *bmp_src_row++;
