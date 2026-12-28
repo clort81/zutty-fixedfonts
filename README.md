@@ -11,6 +11,10 @@ asking for anything), all the below pages are required reading:
 
 ## Message to the Original Zutty Developer (Tom Szilagyi)
 
+Zutty renders fonts wrong.
+
+https://github.com/clort81/zutty-fixedfonts/blob/main/zutty_font_problem.png
+
 This section documents a set of bugs found in `src/font.cc` affecting
 PCF (and BDF) bitmap font rendering, explains the underlying font metric
 model that was being violated, and describes the corrections applied.
