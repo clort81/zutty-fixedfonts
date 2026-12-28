@@ -136,17 +136,33 @@ The loadable-character test should treat any glyph whose terminal width is at le
 Atlas byte offsets can become large. Using size_t instead of int avoids overflow on large font atlases.
 
 ### Files Modified
+
 src/font.cc contains the fixes described above.
+
 src/fontpack.cc requires no changes.
+
 The wscript build file requires no changes.
-Backup files such as font_original.cc, font1.cc, or any other duplicate implementation of the same Font class must be removed from src before building. Waf compiles all C++ source files in the source directory, and duplicate definitions of the same class methods will cause linker errors.
+
+Backup files such as font_original.cc, font1.cc, or any other duplicate implementation of the same Font class must be removed from src before building. Waf 
+compiles all C++ source files in the source directory, and duplicate definitions of the same class methods will cause linker errors.
+
 References
+
 FontForge PCF format reference:
+
 https://fontforge.org/docs/techref/pcf-format.html
+
 Adobe BDF Specification, Glyph Bitmap Distribution Format:
+
 https://adobe-type-tools.github.io/font-tech-notes/pdfs/5005.BDF_Spec.pdf
+
 FreeType PCF driver source:
+
 https://github.com/freetype/freetype/blob/master/src/pcf/pcfread.c
+
 X.Org Font Protocol, metric terminology:
+
 https://xorg.freedesktop.org/archive/X11R7.7/doc/fontsproto/fsproto.txt
-k****
+
+
+
