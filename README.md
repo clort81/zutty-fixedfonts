@@ -15,9 +15,8 @@ Zutty renders fonts wrong.
 
 ![image](https://github.com/clort81/zutty-fixedfonts/blob/main/zutty_font_problem.png)
 
-This section documents a set of bugs found in `src/font.cc` affecting
-PCF (and BDF) bitmap font rendering, explains the underlying font metric
-model that was being violated, and describes the corrections applied.
+This (AI assisted) section documents bugs found in `src/font.cc` affecting
+PCF (and BDF) bitmap font rendering.
 
 The patched `font.cc` is provided in the src/ directory.
 
@@ -43,17 +42,17 @@ if (!overlay && face->height)
 }
 ```
 
-#### The second bug was that glyph placement forced glyphs to the top of the character cell.
+#### PCF glyphs stored with less-than-full-height bitmap data were forced to the top of the character cell.
+
+In the olden days they didn't want to waste bytes storing the empty space above most glyphs, so they recorded the extent of the bounding box of the actual pixels.
 
 In the glyph loading routine, the vertical destination offset was computed using the baseline. If the baseline was zero, the code forced the vertical offset to zero. Since PCF fonts always had a zero baseline due to the first bug, every glyph was drawn starting at the top row of the cell, regardless of where it should sit relative to the font baseline.
-For glyphs whose ink is near the top of the cell, such as uppercase letters, this could look almost correct. For glyphs with descenders, such as g, j, p, q, and y, the error was obvious. For glyphs positioned high above the baseline, such as apostrophes and quotes, the error was also obvious.
+For glyphs whose ink is near the top of the cell, such as uppercase letters, this could look almost correct. For lowercase letters it was cool looking but pretty unreadable. 
 
-#### The third bug was in the monochrome bitmap blit and clipping arithmetic.
+#### Bitmap blit and clipping arithmetic.
 The original monochrome loop mixed source-row skipping with output height. It used a clipped height value as if it were an absolute source row limit. When vertical clipping was required, the loop could skip rows or read beyond the intended region.
 The destination row pointer was also calculated from the source row index rather than the output row index. That wrote pixels into the wrong atlas rows when clipping was active.
 The bit extraction logic consumed bytes sequentially from the start of each source row, but horizontal source skipping only suppressed writes without correctly compensating bit alignment. If the horizontal skip was not a multiple of eight pixels, the bit alignment drifted.
-Background: PCF and BDF Glyph Metrics and Bounding Boxes
-
 
 ### 2. The metric model that a renderer must implement to place PCF and BDF glyphs correctly.
 
@@ -86,18 +85,6 @@ The descent value is signed. For a glyph that lies completely above the baseline
 The bitmap pixel width is the right side bearing minus the left side bearing.
 The bitmap pixel height is the ascent plus the descent.
 The character width is the advance, not the bitmap width. It is used for cursor movement and cell layout, not for determining how many pixel columns the glyph image contains.
-Example: the quoteright glyph
-Consider a quoteright glyph whose bounding box is width four, height six, x offset two, y offset twelve, and whose horizontal advance is five.
-That gives the following metrics.
-The left side bearing is two.
-The right side bearing is six.
-The character width is five.
-The ascent is eighteen, because twelve plus six equals eighteen.
-The descent is negative twelve.
-The bitmap is four pixels wide and six pixels tall. Its bottom edge sits twelve pixels above the baseline. Its top edge sits eighteen pixels above the baseline.
-In screen coordinates, where Y increases downward and the baseline is at baseline-y, the glyph should be drawn at:
-destination x equals cell x plus two
-destination y equals baseline y minus eighteen
 
 #### Baseline and the top of the terminal cell
 For a terminal emulator, the character cell has a fixed height.
